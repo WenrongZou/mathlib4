@@ -27,6 +27,25 @@ isomorphic to its double dual.
 
 @[expose] public section
 
+namespace Mathlib.Tactic.ToAdditive
+
+open Lean Elab Translate
+
+/--
+`to_additive_for src := e` tells `to_additive` to translate the constant `src` to `e`,
+where `e` can be an arbitrary expression.
+To see the expected type of `e` and/or provide a tactic proof, use `to_additive_for src := by ...`
+
+TODO: this currently doesn't accept the `(dont_translate := ...)`/`(relevant_arg := ...)` syntax.
+  This can be added if necessary.
+-/
+elab tk:"to_additive_for" src:ident " := " tgt:term : command => Command.liftTermElabM do
+  let src ← realizeGlobalConstNoOverloadWithInfo src
+  withRef tk do
+    addTranslationFor data src tgt (dontTranslate := []) (relevantArg? := none)
+
+end Mathlib.Tactic.ToAdditive
+
 open scoped Pointwise
 open Real
 
@@ -36,10 +55,26 @@ variable (A B C G H : Type*) [Monoid A] [Monoid B] [Monoid C] [CommGroup G] [Gro
 
 noncomputable section
 
+attribute [to_additive existing UnitAddCircle] Circle
+
+to_additive_for Circle.instCommGroup := inferInstance
+
+to_additive_for instTopologicalSpaceCircle := inferInstance
+#print instTopologicalSpaceCircle._to_additive_1
+
+to_additive_for Circle.instIsTopologicalGroup := inferInstance
+
 /-- The Pontryagin dual of `A` is the group of continuous homomorphism `A → Circle`. -/
+@[to_additive AddPontryaginDual]
 def PontryaginDual :=
   A →ₜ* Circle
 deriving TopologicalSpace
+
+#print instTopologicalSpacePontryaginDual
+
+-- #print instTopologicalSpacePontryaginDual._to_additive_1
+
+example : TopologicalSpace Circle := by exact instTopologicalSpaceCircle
 
 instance [LocallyCompactSpace H] : LocallyCompactSpace (PontryaginDual H) := by
   let Vn : ℕ → Set Circle := fun n ↦ Circle.centeredArc (π / 2 ^ (n + 1))
