@@ -44,8 +44,9 @@ section Sphere
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] {v : E} {m : ℕ∞ω}
 
-theorem contDiffOn_inv_norm_smul : ContDiffOn ℝ m (fun x : E ↦ ‖x‖⁻¹ • x) {0}ᶜ :=
-  fun _ hx ↦ (((contDiffAt_norm ℝ hx).inv (norm_ne_zero_iff.mpr hx)).smul
+theorem contDiffOn_inv_norm_smul : ContDiffOn ℝ m (fun x : E ↦ ‖x‖⁻¹ • x) {0}ᶜ := by
+  intro _ hx
+  exact (((contDiffAt_norm ℝ hx).inv (norm_ne_zero_iff.mpr hx)).smul
     contDiffAt_id).contDiffWithinAt
 
 /-- The chart of `E` sending `x` to the stereographic projection of `‖x‖⁻¹ • x` from the unit
