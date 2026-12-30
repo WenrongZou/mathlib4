@@ -6,6 +6,7 @@ Authors: Jiedong Jiang, Bichang Lei, María Inés de Frutos-Fernández, Filippo 
 module
 
 public import Mathlib.RingTheory.Valuation.ValuationSubring
+public import Mathlib.RingTheory.Valuation.ValuativeRel.Basic
 
 /-!
 # Extension of Valuations
@@ -110,6 +111,10 @@ theorem comp {A B ΓR ΓA ΓB : Type*} [CommRing A] [Ring B]
     have hRA : vR.IsEquiv (vA.comap (algebraMap R A)) := HasExtension.val_isEquiv_comap
     have hAB : vA.IsEquiv (vB.comap (algebraMap A B)) := HasExtension.val_isEquiv_comap
     exact hRA.trans (hAB.comap (algebraMap R A))
+
+instance of_valuativeExtension [ValuativeRel R] [ValuativeRel A] [ValuativeExtension R A]
+    [vR.Compatible] [vA.Compatible] : vR.HasExtension vA where
+  val_isEquiv_comap := ValuativeRel.isEquiv _ _
 
 section integer
 

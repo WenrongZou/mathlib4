@@ -135,6 +135,13 @@ theorem spectralValueTerms_nonneg (p : R[X]) (n : ℕ) : 0 ≤ spectralValueTerm
 theorem spectralValue_nonneg (p : R[X]) : 0 ≤ spectralValue p :=
   iSup_nonneg (spectralValueTerms_nonneg p)
 
+theorem norm_coeff_lt_one_of_spectralValue_lt_one {p : R[X]} (hp : spectralValue p < 1) {n : ℕ}
+    (hn : n < p.natDegree) : ‖p.coeff n‖ < 1 := by
+  have h := (le_ciSup (spectralValueTerms_bddAbove p) n).trans_lt hp
+  rw [spectralValueTerms_of_lt_natDegree p hn] at h
+  contrapose! h
+  exact Real.one_le_rpow h (by simp [hn.le])
+
 variable [Nontrivial R]
 
 /-- The polynomial `X - r` has spectral value `‖ r ‖`. -/
