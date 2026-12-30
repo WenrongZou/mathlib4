@@ -31,18 +31,19 @@ variable (F : Type*) [Field F] [ValuativeRel F] [TopologicalSpace F] [IsNonarchi
 @[expose]
 noncomputable def residueChar : ℕ := ringChar 𝓀[F]
 
+lemma residueChar_apply : residueChar F = ringChar 𝓀[F] := rfl
+
 instance : Fact (residueChar F).Prime :=
   ⟨CharP.char_is_prime 𝓀[F] (ringChar 𝓀[F])⟩
 
 variable {F}
 
 lemma valuation_natCast_lt_one_iff {n : ℕ} : valuation F n < 1 ↔ residueChar F ∣ n := by
-  rw [residueChar, ← ringChar.spec, ← map_natCast (IsLocalRing.residue 𝒪[F]),
+  rw [residueChar_apply, ← ringChar.spec, ← map_natCast (IsLocalRing.residue 𝒪[F]),
     IsLocalRing.residue_eq_zero_iff, IsLocalRing.mem_maximalIdeal, mem_nonunits_iff,
     (Valuation.integer.isIntegers (valuation F)).isUnit_iff_valuation_eq_one]
   simpa using lt_iff_le_and_ne.trans (and_iff_right (natCast_mem (valuation F).integer n))
 
-variable (F) in
 lemma valuation_residueChar_lt_one : valuation F (residueChar F) < 1 :=
   valuation_natCast_lt_one_iff.mpr dvd_rfl
 
@@ -66,7 +67,7 @@ private lemma valuation_ratCast_le_one (h : valuation F p < 1) {q : ℚ} (hq : �
 variable [CharZero F]
 
 private lemma tendsto_ratCast (h : valuation F p < 1) :
-    Tendsto ((↑) : ℚ → F) (comap ((↑) : ℚ → ℚ_[p]) (𝓝 0)) (𝓝 0) := by
+    Tendsto (Rat.cast : ℚ → F) (comap ((↑) : ℚ → ℚ_[p]) (𝓝 0)) (𝓝 0) := by
   refine (IsValuativeTopology.hasBasis_nhds_zero' F).tendsto_right_iff.mpr fun γ hγ ↦ ?_
   obtain ⟨n, hn⟩ := exists_pow_lt₀ h (Units.mk0 γ hγ)
   have hball := Metric.closedBall_mem_nhds (0 : ℚ_[p])
