@@ -6149,6 +6149,7 @@ public import Mathlib.NumberTheory.LegendreSymbol.QuadraticChar.GaussSum
 public import Mathlib.NumberTheory.LegendreSymbol.QuadraticReciprocity
 public import Mathlib.NumberTheory.LegendreSymbol.ZModChar
 public import Mathlib.NumberTheory.LocalField.Basic
+public import Mathlib.NumberTheory.LocalField.PadicAlgebra
 public import Mathlib.NumberTheory.LucasLehmer
 public import Mathlib.NumberTheory.LucasPrimality
 public import Mathlib.NumberTheory.MahlerMeasure
