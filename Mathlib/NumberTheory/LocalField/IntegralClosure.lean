@@ -15,7 +15,7 @@ public import Mathlib.RingTheory.Valuation.Integral
 
 Let `K` be a field complete with respect to a valuation of rank at most one, and `L` an algebraic
 extension of `K` with a valuation extending the one on `K`. We show that `𝒪[L]` is the integral
-closure of `𝒪[K]` in `L`.
+closure of `𝒪[K]` in `L`, and that the valuation on `L` is unique up to equivalence.
 -/
 
 public section
@@ -62,14 +62,12 @@ private theorem norm_lt_norm_iff {x y : K} :
   NNReal.coe_lt_coe.trans <|
     (RankLeOne.strictMono' (v := valuation K)).lt_iff_lt.trans (valuation K).restrict_lt_iff
 
-private theorem toUniformSpace_normedField [u : UniformSpace K] [IsUniformAddGroup K]
-    [IsValuativeTopology K] : (normedField K).toUniformSpace = u := by
-  have hbasis : (@nhds K (normedField K).toUniformSpace.toTopologicalSpace 0).HasBasis
-      (0 < ·) fun ε ↦ {x | (valuation K).norm x < ε} :=
-    let := normedField K
-    NormedAddGroup.nhds_zero_basis_norm_lt
-  refine IsUniformAddGroup.ext (let := normedField K; inferInstance) inferInstance <|
-    hbasis.ext (IsValuativeTopology.hasBasis_nhds_zero K) (fun ε hε ↦ ?_) fun γ _ ↦ ?_
+private theorem hasBasis_nhds_zero_normedField :
+    letI := normedField K
+    (nhds (0 : K)).HasBasis (fun _ ↦ True)
+      fun γ : (ValueGroupWithZero K)ˣ ↦ {x | valuation K x < γ} := by
+  let := normedField K
+  refine NormedAddGroup.nhds_zero_basis_norm_lt.to_hasBasis (fun ε hε ↦ ?_) fun γ _ ↦ ?_
   · obtain ⟨x, hx0, hx⟩ := RankOne.exists_val_lt (valuation K) (γ := ⟨ε, hε.le⟩)
       (NNReal.coe_ne_zero.mp hε.ne')
     exact ⟨.mk0 (valuation K x) (by simpa using hx0), trivial,
@@ -78,68 +76,106 @@ private theorem toUniformSpace_normedField [u : UniformSpace K] [IsUniformAddGro
     have hx0 : x ≠ 0 := by
       rintro rfl
       exact γ.ne_zero (by simpa using hx.symm)
-    let := normedField K
     exact ⟨‖x‖, norm_pos_iff.mpr hx0, fun y hy ↦ hx ▸ (norm_lt_norm_iff K).mp hy⟩
+
+private theorem toUniformSpace_normedField [u : UniformSpace K] [IsUniformAddGroup K]
+    [IsValuativeTopology K] : (normedField K).toUniformSpace = u :=
+  IsUniformAddGroup.ext (let := normedField K; inferInstance) inferInstance <|
+    (hasBasis_nhds_zero_normedField K).eq_of_same_basis (IsValuativeTopology.hasBasis_nhds_zero K)
 
 end ValuativeRel
 
-namespace ValuativeExtension
+namespace Valuation.HasExtension
 
-variable {O K L : Type*} [CommRing O] [Field K] [ValuativeRel K] [Field L] [ValuativeRel L]
-  [Algebra O K] [Algebra O L] [Algebra K L] [IsScalarTower O K L] [ValuativeExtension K L]
+variable {O K L Γ₀ : Type*} [CommRing O] [Field K] [ValuativeRel K] [Field L] [Algebra O K]
+  [Algebra O L] [Algebra K L] [IsScalarTower O K L] [LinearOrderedCommGroupWithZero Γ₀]
+  (v : Valuation L Γ₀) [(valuation K).HasExtension v]
 
 theorem valuation_le_one_of_isIntegral (hO : (valuation K).IsIntegers O) {x : L}
-    (hx : IsIntegral O x) : valuation L x ≤ 1 := by
-  let φ : O →+* 𝒪[L] := (algebraMap O L).codRestrict 𝒪[L] fun a ↦ by
-    rw [IsScalarTower.algebraMap_apply O K L, mem_integer_iff,
-      HasExtension.val_map_le_one_iff (valuation K)]
+    (hx : IsIntegral O x) : v x ≤ 1 := by
+  let φ : O →+* v.integer := (algebraMap O L).codRestrict v.integer fun a ↦ by
+    rw [IsScalarTower.algebraMap_apply O K L, mem_integer_iff, val_map_le_one_iff (valuation K)]
     exact hO.map_le_one a
-  exact (integer.isIntegers (valuation L)).mem_of_integral
-    (hx.map_of_comp_eq φ (RingHom.id L) rfl)
+  exact (integer.isIntegers v).mem_of_integral (hx.map_of_comp_eq φ (RingHom.id L) rfl)
 
 section Complete
 
 variable [UniformSpace K] [IsUniformAddGroup K] [IsValuativeTopology K] [CompleteSpace K]
   [IsRankLeOne K] [Algebra.IsAlgebraic K L]
 
-theorem valuation_coeff_minpoly_le_one {x : L} (hx : valuation L x ≤ 1) (n : ℕ) :
+theorem valuation_coeff_minpoly_le_one {x : L} (hx : v x ≤ 1) (n : ℕ) :
     valuation K ((minpoly K x).coeff n) ≤ 1 := by
-  by_cases hK : IsNontrivial K
-  · let := normedField K
+  by_cases hK : ValuativeRel.IsNontrivial K
+  · obtain rfl := toUniformSpace_normedField K
+    let := normedField K
     have hlt (a : K) : ‖a‖ < 1 ↔ valuation K a < 1 := by
       simpa using norm_lt_norm_iff K (x := a) (y := 1)
     have hle (a : K) : ‖a‖ ≤ 1 ↔ valuation K a ≤ 1 := by
       simpa using (norm_lt_norm_iff K (x := 1) (y := a)).not
     have : IsUltrametricDist K :=
       IsUltrametricDist.isUltrametricDist_of_isNonarchimedean_norm (valuation K).norm_add_le
-    have : @CompleteSpace K (normedField K).toUniformSpace := by
-      rwa [toUniformSpace_normedField K]
     let : NontriviallyNormedField K := .ofNormNeOne <| by
-      obtain ⟨γ, hγ0, hγ1⟩ := IsNontrivial.exists_lt_one (R := K)
+      obtain ⟨γ, hγ0, hγ1⟩ := ValuativeRel.IsNontrivial.exists_lt_one (R := K)
       obtain ⟨a, rfl⟩ := valuation_surjective γ
       exact ⟨a, by simpa [pos_iff_ne_zero] using hγ0, ((hlt a).mpr hγ1).ne⟩
     refine (hle _).mp ((spectralValue_le_one_iff
       (minpoly.monic (Algebra.IsIntegral.isIntegral x))).mp ?_ n)
-    exact spectralNorm_le_one_of_valuation_le_one (valuation L)
-      (fun a ha ↦ (HasExtension.val_map_lt_one_iff (valuation K) _ a).mpr ((hlt a).mp ha)) hx
+    exact spectralNorm_le_one_of_valuation_le_one v
+      (fun a ha ↦ (val_map_lt_one_iff (valuation K) v a).mpr ((hlt a).mp ha)) hx
   · by_contra! h
     exact hK ⟨_, (zero_lt_one.trans h).ne', h.ne'⟩
 
 theorem isIntegral_iff_valuation_le_one (hO : (valuation K).IsIntegers O) {x : L} :
-    IsIntegral O x ↔ valuation L x ≤ 1 := by
-  refine ⟨valuation_le_one_of_isIntegral hO, fun hx ↦ ?_⟩
+    IsIntegral O x ↔ v x ≤ 1 := by
+  refine ⟨valuation_le_one_of_isIntegral v hO, fun hx ↦ ?_⟩
   obtain ⟨p, hp, -, hpm⟩ := lifts_and_natDegree_eq_and_monic
     ((lifts_iff_coeff_lifts _).mpr fun n ↦
-      hO.exists_of_le_one (valuation_coeff_minpoly_le_one (K := K) hx n))
+      hO.exists_of_le_one (valuation_coeff_minpoly_le_one (K := K) v hx n))
     (minpoly.monic (Algebra.IsIntegral.isIntegral x))
   refine ⟨p, hpm, ?_⟩
   rw [IsScalarTower.algebraMap_eq O K L, ← eval₂_map, hp]
   exact minpoly.aeval K x
 
+variable (K) in
+theorem isEquiv {Γ₀' : Type*} [LinearOrderedCommGroupWithZero Γ₀'] (w : Valuation L Γ₀')
+    [(valuation K).HasExtension w] : v.IsEquiv w :=
+  have hO := integer.isIntegers (valuation K)
+  isEquiv_iff_val_le_one.mpr
+    ((isIntegral_iff_valuation_le_one v hO).symm.trans (isIntegral_iff_valuation_le_one w hO))
+
+end Complete
+
+end Valuation.HasExtension
+
+namespace ValuativeExtension
+
+variable {O K L : Type*} [CommRing O] [Field K] [ValuativeRel K] [Field L] [Algebra O K]
+  [Algebra O L] [Algebra K L] [IsScalarTower O K L]
+
+section Complete
+
+variable [UniformSpace K] [IsUniformAddGroup K] [IsValuativeTopology K] [CompleteSpace K]
+  [IsRankLeOne K] [Algebra.IsAlgebraic K L]
+
+variable (K) in
+theorem valuativeRel_unique (v : ValuativeRel L) (hv : ValuativeExtension K L)
+    (w : ValuativeRel L) (hw : ValuativeExtension K L) : v = w := by
+  have h (u : ValuativeRel L) (_ : ValuativeExtension K L) :
+      (valuation K).HasExtension (valuation L) ∧
+        ∀ x y : L, x ≤ᵥ y ↔ valuation L x ≤ valuation L y :=
+    ⟨inferInstance, fun _ _ ↦ (valuation L).vle_iff_le⟩
+  obtain ⟨_, hv⟩ := h v hv
+  obtain ⟨_, hw⟩ := h w hw
+  ext x y
+  rw [hv, hw]
+  exact HasExtension.isEquiv K _ _ x y
+
+variable [ValuativeRel L] [ValuativeExtension K L]
+
 theorem isIntegralClosure_of_isIntegers (hO : (valuation K).IsIntegers O) :
     IsIntegralClosure 𝒪[L] O L where
   algebraMap_injective := Subtype.val_injective
-  isIntegral_iff {x} := (isIntegral_iff_valuation_le_one hO).trans
+  isIntegral_iff {x} := (HasExtension.isIntegral_iff_valuation_le_one (valuation L) hO).trans
     ⟨fun hx ↦ ⟨⟨x, hx⟩, rfl⟩, by rintro ⟨y, rfl⟩; exact y.property⟩
 
 instance isIntegralClosure_integer [Algebra 𝒪[K] L] [IsScalarTower 𝒪[K] K L] :
@@ -148,15 +184,28 @@ instance isIntegralClosure_integer [Algebra 𝒪[K] L] [IsScalarTower 𝒪[K] K 
 
 end Complete
 
-instance [IsIntegralClosure 𝒪[L] 𝒪[K] L] : Algebra.IsIntegral 𝒪[K] 𝒪[L] :=
+instance [ValuativeRel L] [ValuativeExtension K L] [IsIntegralClosure 𝒪[L] 𝒪[K] L] :
+    Algebra.IsIntegral 𝒪[K] 𝒪[L] :=
   IsIntegralClosure.isIntegral_algebra 𝒪[K] L
 
 end ValuativeExtension
 
-instance IsNonarchimedeanLocalField.isIntegralClosure_integer {K L : Type*} [Field K]
-    [ValuativeRel K] [TopologicalSpace K] [IsNonarchimedeanLocalField K] [Field L] [ValuativeRel L]
-    [Algebra K L] [ValuativeExtension K L] [Algebra.IsAlgebraic K L] [Algebra 𝒪[K] L]
+namespace IsNonarchimedeanLocalField
+
+variable {K L : Type*} [Field K] [ValuativeRel K] [TopologicalSpace K]
+  [IsNonarchimedeanLocalField K] [Field L] [Algebra K L] [Algebra.IsAlgebraic K L]
+
+instance isIntegralClosure_integer [ValuativeRel L] [ValuativeExtension K L] [Algebra 𝒪[K] L]
     [IsScalarTower 𝒪[K] K L] : IsIntegralClosure 𝒪[L] 𝒪[K] L :=
   let := IsTopologicalAddGroup.rightUniformSpace K
   have := isUniformAddGroup_of_addCommGroup (G := K)
   ValuativeExtension.isIntegralClosure_integer
+
+variable (K) in
+theorem valuativeRel_unique (v : ValuativeRel L) (hv : ValuativeExtension K L)
+    (w : ValuativeRel L) (hw : ValuativeExtension K L) : v = w :=
+  let := IsTopologicalAddGroup.rightUniformSpace K
+  have := isUniformAddGroup_of_addCommGroup (G := K)
+  ValuativeExtension.valuativeRel_unique K v hv w hw
+
+end IsNonarchimedeanLocalField
